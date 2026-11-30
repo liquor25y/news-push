@@ -1,0 +1,11 @@
+# 运行时状态（本机的东西，不进仓库）
+output/.push_records/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store
+Thumbs.db
+
+# 注意：output/ 本身要提交（Pages 需要），不要加进这里
