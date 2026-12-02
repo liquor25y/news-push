@@ -24,18 +24,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2026-12 修复：原为 setup-python@v4 + Python 3.9，Node16 版 action 已被 GitHub 淘汰，
-      # 会卡在 "Set up Python" 直接失败（运行 #1 就是这么挂的）。
+      # 2026-12 修复：原 setup-python@v4 + Python 3.9（Node16 版 action，已被淘汰）
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Install dependencies
+      # 拆成两步：这里只装 Python 包，是硬性要求
+      - name: Install Python packages
+        env:
+          PIP_DISABLE_PIP_VERSION_CHECK: "1"
+          PIP_DEFAULT_TIMEOUT: "60"
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          playwright install --with-deps
+          python -c "import requests, yaml, pytz; print('core deps ok')"
+
+      # 截图功能用（main.py 里 PLAYWRIGHT_AVAILABLE 有兜底），失败不影响推送
+      - name: Install optional browser for screenshots
+        continue-on-error: true
+        run: |
+          if playwright install chromium; then
+            echo "playwright chromium ok"
+          else
+            echo "::warning::playwright 浏览器安装失败，跳过截图功能（不影响推送）"
+          fi
 
       - name: Verify required files
         run: |
