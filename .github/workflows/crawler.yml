@@ -2,26 +2,34 @@ name: Hot News Crawler
 
 on:
   schedule:
-    # 我们使用的是 github 官方提供的资源来进行的推送，而每个账号的资源是限额的，为了不被官方判定为滥用而面临封号的风险，不建议比半小时更低
-    - cron: "0 * * * *" # 每小时整点运行一次(实际有偏差) 或者 "*/30 * * * *" (每半小时执行一次) 或者 "*/30 0-14 * * *"(每天早上 8 点到晚上 10 点期间，每半小时运行一次)
+    # 每小时一次。GitHub 免费 runner 有排队，实际会延迟 10-30 分钟。
+    # 频率不建议高于半小时一次（容易被判定滥用）。
+    - cron: "0 * * * *"
   workflow_dispatch:
 
-# 添加权限设置
 permissions:
   contents: write
+
+# 同一时间只跑一个，避免两次运行同时提交冲突
+concurrency:
+  group: crawler-${{ github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   crawl:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
+      # 2026-12 修复：原为 setup-python@v4 + Python 3.9，Node16 版 action 已被 GitHub 淘汰，
+      # 会卡在 "Set up Python" 直接失败（运行 #1 就是这么挂的）。
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: "3.9"
+          python-version: "3.11"
 
       - name: Install dependencies
         run: |
@@ -31,21 +39,10 @@ jobs:
 
       - name: Verify required files
         run: |
-          echo "🔍 检查必需的配置文件..."
-
-          if [ ! -f config/config.yaml ]; then
-            echo "❌ 错误: config/config.yaml 文件不存在"
-            echo "请参考项目文档创建配置文件"
-            exit 1
-          fi
-
-          if [ ! -f config/frequency_words.txt ]; then
-            echo "❌ 错误: config/frequency_words.txt 文件不存在"
-            echo "请参考项目文档创建频率词配置文件"
-            exit 1
-          fi
-
-          echo "✅ 配置文件检查通过"
+          echo "checking required config files..."
+          test -f config/config.yaml || { echo "missing config/config.yaml"; exit 1; }
+          test -f config/frequency_words.txt || { echo "missing config/frequency_words.txt"; exit 1; }
+          echo "config files ok"
 
       - name: Run crawler
         env:
